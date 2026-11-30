@@ -1,0 +1,12 @@
+# Como adicionar um jogo ou DLC:
+# Coloque o ID da Steam = Preço Máximo desejado (use 999.00 para qualquer promoção)
+
+2868840 = 999.00
+3643170 = 999.00
+381210  = 999.00
+962130  = 999.00
+829660  = 999.00
+641990  = 999.00
+5510420 = 999.00
+4791830 = 999.00
+1899750 = 999.00
