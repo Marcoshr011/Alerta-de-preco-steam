@@ -1,12 +1,20 @@
 # Como adicionar um jogo ou DLC:
 # Coloque o ID da Steam = Preço Máximo desejado (use 999.00 para qualquer promoção)
 
-2868840 = 999.00
-3643170 = 999.00
-381210  = 999.00
-962130  = 999.00
-829660  = 999.00
-641990  = 999.00
+2868840 = 999.00 #Slay the Spire 2
+3643170 = 999.00 #Roadside Research 
+381210  = 70.00 #Dead By Daylight
+962130  = 100.00 #Grounded
+829660  = 999.00 #No time to relax
+641990  = 999.00 #The Escapists 2 
 5510420 = 999.00
-4791830 = 999.00
-1899750 = 999.00
+4791830 = 999.00 #Jason DBD
+1899750 = 999.00 #Sadako DBD 
+1324970 = 999.00 #Silent Hill DBD
+1634040 = 999.00 #Resident Evill DBD
+2515990 = 999.00 #Alien DBD
+1910150 = 40.00 #Walk of Life
+1086940 = 150.00 #Baldurs Gate 3
+427410 = 60.00 #Abiotic Factor
+3164500 = 37.00 #Schudle jogo da droga
+3345950 = 20.00 #Capote
