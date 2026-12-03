@@ -44,7 +44,7 @@ def extrair_app_id(entrada):
         return entrada.strip()
     return None
 
-@tree.command(name="lista", description="Mostra os jogos monitorados no jogos.txt")
+@tree.command(name="steam-lista", description="Mostra os jogos monitorados no jogos.txt")
 async def cmd_lista(interaction: discord.Interaction):
     await interaction.response.defer()
     try:
@@ -55,7 +55,7 @@ async def cmd_lista(interaction: discord.Interaction):
     except Exception as e:
         await interaction.followup.send(f"Erro ao ler lista: `{e}`")
 
-@tree.command(name="adicionar", description="Adiciona um jogo por ID ou link da Steam")
+@tree.command(name="steam-adicionar", description="Adiciona um jogo por ID ou link da Steam")
 @app_commands.describe(jogo="Link da Steam ou AppID (ex: 1174180)", nome="Nome opcional para comentário")
 async def cmd_adicionar(interaction: discord.Interaction, jogo: str, nome: str = ""):
     await interaction.response.defer()
@@ -77,7 +77,7 @@ async def cmd_adicionar(interaction: discord.Interaction, jogo: str, nome: str =
     except Exception as e:
         await interaction.followup.send(f"Erro ao salvar no GitHub: `{e}`")
 
-@tree.command(name="remover", description="Remove um jogo pelo ID ou link da Steam")
+@tree.command(name="steam-remover", description="Remove um jogo pelo ID ou link da Steam")
 @app_commands.describe(jogo="Link da Steam ou AppID para remover")
 async def cmd_remover(interaction: discord.Interaction, jogo: str):
     await interaction.response.defer()
