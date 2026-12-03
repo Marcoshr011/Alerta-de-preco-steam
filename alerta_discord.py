@@ -14,7 +14,6 @@ def carregar_jogos(caminho="jogos.txt"):
 
     with open(caminho, "r", encoding="utf-8") as f:
         for linha in f:
-            # Remove comentários com '#' em qualquer lugar da linha
             linha = linha.split("#")[0].strip()
             if not linha:
                 continue
@@ -51,12 +50,15 @@ def enviar_alerta_discord(nome, tipo, preco_original, preco_final, desconto, app
     is_dlc = tipo.lower() == "dlc"
     titulo_tipo = "🧩 DLC em Promoção!" if is_dlc else "🎮 Jogo em Promoção!"
     cor_embed = 0x9B59B6 if is_dlc else 0x2ECC71
+    url_loja = f"https://store.steampowered.com/app/{app_id}/"
+    url_curta = f"https://s.team/a/{app_id}"
 
     payload = {
         "embeds": [
             {
                 "title": f"{titulo_tipo} {nome}",
-                "url": f"https://store.steampowered.com/app/{app_id}/",
+                "url": url_loja,
+                "description": f"🛒 **[Abrir página de compra na Steam]({url_loja})** • 📱 **[Link rápido App]({url_curta})**",
                 "color": cor_embed,
                 "thumbnail": {"url": imagem},
                 "fields": [
