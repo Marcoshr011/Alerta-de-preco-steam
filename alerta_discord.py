@@ -1,91 +1,127 @@
 import os
+import re
 import time
 import requests
 
-DISCORD_WEBHOOK_URL = os.environ.get("DISCORD_WEBHOOK_URL", "")
+WEBHOOK_URL = os.environ.get("DISCORD_WEBHOOK_URL")
 
-def carregar_jogos():
-    itens = {}
-    if not os.path.exists("jogos.txt"):
-        print("[ERRO] Arquivo jogos.txt não encontrado!")
-        return itens
 
-    with open("jogos.txt", "r", encoding="utf-8") as arquivo:
-        for numero_linha, linha in enumerate(arquivo, start=1):
-            linha_limpa = linha.split("#")[0].strip()
-            if not linha_limpa:
+def carregar_jogos(caminho="jogos.txt"):
+    jogos = {}
+    if not os.path.exists(caminho):
+        print(f"Arquivo {caminho} não encontrado.")
+        return jogos
+
+    with open(caminho, "r", encoding="utf-8") as f:
+        for linha in f:
+            linha = linha.strip()
+            if not linha or linha.startswith("#"):
                 continue
-                
-            if "=" in linha_limpa:
-                app_id, preco = linha_limpa.split("=", 1)
+            if "=" in linha:
+                app_id, preco = linha.split("=", 1)
                 try:
-                    itens[app_id.strip()] = float(preco.strip().replace(",", "."))
+                    jogos[app_id.strip()] = float(preco.strip().replace(",", "."))
                 except ValueError:
-                    print(f"[AVISO] Preço inválido na linha {numero_linha} do jogos.txt: {linha_limpa}")
-    return itens
+                    print(f"Linha ignorada (preço inválido): {linha}")
+    return jogos
 
-def enviar_discord(nome, preco_original, preco_atual, desconto, app_id, imagem_url, eh_dlc=False):
-    link_loja = f"https://store.steampowered.com/app/{app_id}/"
-    tipo = "🧩 DLC em promoção!" if eh_dlc else "🔥 Jogo entrou na meta de preço!"
-    
+
+def buscar_fim_promocao(app_id):
+    url_loja = f"https://store.steampowered.com/app/{app_id}/?l=brazilian"
+    headers = {"Accept-Language": "pt-BR,pt;q=0.9"}
+    try:
+        resp = requests.get(url_loja, headers=headers, timeout=10)
+        match = re.search(
+            r"(A promoção acaba em [^<]+|Oferta válida até [^<]+|Termina em [^<]+)",
+            resp.text,
+        )
+        if match:
+            return match.group(1).strip()
+    except Exception:
+        pass
+    return "Prazo não informado pela loja"
+
+
+def enviar_alerta_discord(nome, tipo, preco_original, preco_final, desconto, app_id, imagem, validade):
+    if not WEBHOOK_URL:
+        print("ERRO: DISCORD_WEBHOOK_URL não configurada.")
+        return
+
+    is_dlc = tipo.lower() == "dlc"
+    titulo_tipo = "🧩 DLC em Promoção!" if is_dlc else "🎮 Jogo em Promoção!"
+    cor_embed = 0x9B59B6 if is_dlc else 0x2ECC71
+
     payload = {
-        "username": "Caçador de Promoções",
         "embeds": [
             {
-                "title": f"{tipo} {nome}",
-                "url": link_loja,
-                "color": 3447003 if eh_dlc else 5763719,
+                "title": f"{titulo_tipo} {nome}",
+                "url": f"https://store.steampowered.com/app/{app_id}/",
+                "color": cor_embed,
+                "thumbnail": {"url": imagem},
                 "fields": [
-                    {"name": "Preço Atual", "value": f"**R$ {preco_atual:.2f}**", "inline": True},
-                    {"name": "Preço Normal", "value": f"~~R$ {preco_original:.2f}~~", "inline": True},
-                    {"name": "Desconto", "value": f"**-{desconto}%**", "inline": True}
+                    {"name": "💰 Preço Atual", "value": f"**R$ {preco_final:.2f}**", "inline": True},
+                    {"name": "🏷️ Preço Original", "value": f"~~R$ {preco_original:.2f}~~", "inline": True},
+                    {"name": "🔥 Desconto", "value": f"**-{desconto}%**", "inline": True},
+                    {"name": "⏳ Validade da Oferta", "value": validade, "inline": False},
                 ],
-                "thumbnail": {"url": imagem_url},
-                "footer": {"text": "Clique no título para abrir na Steam"}
+                "footer": {"text": "Monitoramento Automático Steam"},
             }
         ]
     }
-    requests.post(DISCORD_WEBHOOK_URL, json=payload)
-    print(f"[OK] Aviso enviado: {nome}")
-    time.sleep(1)
 
-def consultar_app(app_id):
-    url = f"https://store.steampowered.com/api/appdetails?appids={app_id}&cc=br&l=portuguese"
     try:
-        dados = requests.get(url, timeout=10).json()
-        jogo = dados.get(str(app_id), {})
-        if jogo.get("success"):
-            return jogo["data"]
+        resp = requests.post(WEBHOOK_URL, json=payload, timeout=10)
+        if resp.status_code in (200, 204):
+            print(f"Alerta enviado: {nome}")
+        else:
+            print(f"Falha ao enviar {nome}: {resp.status_code}")
     except Exception as e:
-        print(f"[ERRO] ID {app_id}: {e}")
-    return None
+        print(f"Erro no envio para o Discord ({nome}): {e}")
 
-def verificar_steam():
-    if not DISCORD_WEBHOOK_URL:
-        print("[ERRO] Variável DISCORD_WEBHOOK_URL não configurada!")
+
+def verificar_precos():
+    jogos = carregar_jogos()
+    if not jogos:
+        print("Nenhum jogo válido encontrado em jogos.txt.")
         return
 
-    jogos_monitorados = carregar_jogos()
+    for app_id, preco_alvo in jogos.items():
+        url = f"https://store.steampowered.com/api/appdetails?appids={app_id}&cc=br&l=brazilian"
+        try:
+            resposta = requests.get(url, timeout=10).json()
+            dados_app = resposta.get(str(app_id), {})
 
-    for app_id, preco_alvo in jogos_monitorados.items():
-        info = consultar_app(app_id)
-        if not info:
-            continue
+            if not dados_app.get("success"):
+                print(f"ID {app_id} não encontrado ou indisponível.")
+                time.sleep(1.5)
+                continue
 
-        nome = info["name"]
-        imagem = info.get("header_image", "")
-        eh_dlc = (info.get("type") == "dlc")
+            info = dados_app["data"]
+            nome = info.get("name", f"App {app_id}")
+            tipo = info.get("type", "game")
+            imagem = info.get("header_image", "")
+            price_overview = info.get("price_overview")
 
-        if "price_overview" in info:
-            preco_atual = info["price_overview"]["final"] / 100
-            preco_original = info["price_overview"]["initial"] / 100
-            desconto = info["price_overview"]["discount_percent"]
+            if not price_overview:
+                print(f"{nome}: gratuito ou sem preço disponível.")
+                time.sleep(1.5)
+                continue
 
-            print(f"[ITEM] {nome}: R$ {preco_atual:.2f} (-{desconto}%)")
-            if preco_atual <= preco_alvo and desconto > 0:
-                enviar_discord(nome, preco_original, preco_atual, desconto, app_id, imagem, eh_dlc=eh_dlc)
+            preco_final = price_overview["final"] / 100
+            preco_original = price_overview["initial"] / 100
+            desconto = price_overview["discount_percent"]
+
+            print(f"{nome} | Atual: R$ {preco_final:.2f} | Alvo: R$ {preco_alvo:.2f} | Desconto: {desconto}%")
+
+            if desconto > 0 and preco_final <= preco_alvo:
+                validade = buscar_fim_promocao(app_id)
+                enviar_alerta_discord(nome, tipo, preco_original, preco_final, desconto, app_id, imagem, validade)
+
+        except Exception as e:
+            print(f"Erro ao consultar {app_id}: {e}")
 
         time.sleep(1.5)
 
+
 if __name__ == "__main__":
-    verificar_steam()
+    verificar_precos()
