@@ -14,8 +14,9 @@ def carregar_jogos(caminho="jogos.txt"):
 
     with open(caminho, "r", encoding="utf-8") as f:
         for linha in f:
-            linha = linha.strip()
-            if not linha or linha.startswith("#"):
+            # Remove comentários com '#' em qualquer lugar da linha
+            linha = linha.split("#")[0].strip()
+            if not linha:
                 continue
             if "=" in linha:
                 app_id, preco = linha.split("=", 1)
